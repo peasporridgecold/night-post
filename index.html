@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>밤하늘 우체국</title>
+<style>
+:root{
+  --ink:#e9e4f0; --gold:#f5d68a; --gold2:#e0a94e;
+  --deep:#0c0f2a; --deep2:#1a1f4a; --panel:#171a3a; --line:#2e3468;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;}
+body{background:#05061a;color:var(--ink);overflow:hidden;-webkit-user-select:none;user-select:none;}
+#app{position:relative;width:100%;height:100%;max-width:540px;margin:0 auto;overflow:hidden;
+  background:linear-gradient(#05061a,#0c0f2a 40%,#141a44 78%,#241a3e);}
+.hidden{display:none!important;}
+.screen{position:absolute;inset:0;}
+
+/* ---------- title ---------- */
+#title{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  padding:32px;z-index:60;}
+#title .moon{font-size:70px;filter:drop-shadow(0 0 24px rgba(245,214,138,.5));animation:float 5s ease-in-out infinite;}
+@keyframes float{50%{transform:translateY(-10px);}}
+#title h1{font-size:clamp(30px,9vw,44px);margin:14px 0 4px;letter-spacing:6px;color:#fff;
+  text-shadow:0 0 20px rgba(160,170,255,.6);}
+#title .sub{color:#9aa0d8;letter-spacing:3px;font-size:14px;margin-bottom:34px;}
+.btn{cursor:pointer;border:none;border-radius:30px;font-weight:800;letter-spacing:2px;
+  color:#2a2140;background:linear-gradient(#f6dd97,#e0a94e);
+  padding:14px 32px;font-size:16px;box-shadow:0 6px 0 #9c6f2e,0 10px 22px rgba(0,0,0,.5);
+  transition:transform .07s,box-shadow .07s;}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #9c6f2e;}
+.btn.ghost{background:rgba(255,255,255,.08);color:#e9e4f0;border:1px solid var(--line);
+  box-shadow:0 4px 0 rgba(0,0,0,.3);}
+.btn.sm{padding:9px 16px;font-size:13px;border-radius:20px;box-shadow:0 3px 0 #9c6f2e,0 5px 10px rgba(0,0,0,.4);}
+
+/* ---------- game layout ---------- */
+#game{display:flex;flex-direction:column;z-index:10;}
+#hud{padding:10px 12px 4px;display:flex;flex-direction:column;gap:6px;z-index:12;}
+.hudrow{display:flex;gap:8px;align-items:center;}
+.stat{background:rgba(20,24,60,.72);border:1px solid var(--line);border-radius:14px;
+  padding:7px 12px;display:flex;align-items:center;gap:6px;backdrop-filter:blur(4px);}
+.stat .big{font-size:19px;font-weight:800;color:var(--gold);letter-spacing:.5px;}
+.stat .lbl{font-size:11px;color:#9aa0d8;}
+.stat.grow{flex:1;}
+.rate{font-size:11px;color:#8fe0b0;margin-left:2px;}
+.nightbadge{margin-left:auto;font-size:12px;color:#cfd3ff;background:rgba(20,24,60,.72);
+  border:1px solid var(--line);border-radius:12px;padding:6px 12px;white-space:nowrap;}
+
+#playfield{position:relative;flex:1;min-height:0;margin:2px 8px;border-radius:18px;overflow:hidden;
+  border:1px solid rgba(90,100,180,.25);box-shadow:inset 0 0 60px rgba(0,0,20,.6);}
+canvas#sky{position:absolute;inset:0;width:100%;height:100%;touch-action:none;}
+#hint{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:#aab0e8;font-size:13px;
+  pointer-events:none;text-shadow:0 1px 4px #000;transition:opacity .4s;z-index:3;}
+#combo{position:absolute;top:14px;left:0;right:0;text-align:center;pointer-events:none;z-index:3;
+  font-size:34px;font-weight:900;color:var(--gold);opacity:0;transition:opacity .15s;
+  text-shadow:0 0 18px rgba(245,214,138,.8),0 2px 6px #000;}
+#runDone{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;background:rgba(8,10,34,.55);backdrop-filter:blur(2px);z-index:4;}
+#runDone .t{font-size:15px;color:#cfd3ff;}
+#runDone .g{font-size:24px;font-weight:800;color:var(--gold);}
+
+/* ---------- tabs ---------- */
+#tabbar{display:flex;gap:6px;padding:6px 8px calc(8px + env(safe-area-inset-bottom));z-index:12;}
+.tab{flex:1;text-align:center;padding:9px 4px;border-radius:14px;cursor:pointer;
+  background:rgba(20,24,60,.6);border:1px solid var(--line);color:#aab0e8;font-size:12px;font-weight:700;
+  position:relative;transition:transform .07s;}
+.tab:active{transform:scale(.95);}
+.tab.on{background:linear-gradient(#2a3170,#20255a);color:#fff;border-color:var(--gold2);}
+.tab .ic{font-size:20px;display:block;margin-bottom:2px;}
+.tab .dot{position:absolute;top:5px;right:9px;width:9px;height:9px;border-radius:50%;
+  background:#ff6b7a;box-shadow:0 0 8px #ff6b7a;display:none;}
+.tab.hasnew .dot{display:block;}
+
+/* ---------- sheet panels ---------- */
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:40;transform:translateY(102%);
+  transition:transform .32s cubic-bezier(.3,.8,.3,1);max-width:540px;margin:0 auto;}
+#sheet.open{transform:translateY(0);}
+.sheetbox{background:linear-gradient(#191d42,#12152f);border:1px solid var(--line);
+  border-radius:22px 22px 0 0;max-height:72vh;display:flex;flex-direction:column;
+  box-shadow:0 -10px 40px rgba(0,0,0,.6);}
+.sheethead{display:flex;align-items:center;padding:14px 18px 8px;}
+.sheethead h2{margin:0;font-size:17px;letter-spacing:2px;color:#fff;}
+.sheethead .x{margin-left:auto;font-size:22px;color:#9aa0d8;cursor:pointer;padding:2px 6px;}
+.sheetbody{overflow-y:auto;padding:4px 14px 22px;-webkit-overflow-scrolling:touch;}
+
+.up{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.04);
+  border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:9px;}
+.up .uic{font-size:30px;width:40px;text-align:center;flex-shrink:0;}
+.up .um{flex:1;min-width:0;}
+.up .un{font-weight:800;font-size:14.5px;color:#fff;}
+.up .ud{font-size:11.5px;color:#9aa0d8;margin-top:2px;line-height:1.5;}
+.up .ulv{font-size:11px;color:var(--gold);margin-top:3px;}
+.up button{flex-shrink:0;border:none;border-radius:14px;padding:10px 12px;min-width:78px;
+  font-weight:800;font-size:12px;cursor:pointer;color:#2a2140;
+  background:linear-gradient(#f6dd97,#e0a94e);box-shadow:0 3px 0 #9c6f2e;line-height:1.3;}
+.up button:active{transform:translateY(2px);box-shadow:0 1px 0 #9c6f2e;}
+.up button.no{background:#3a3f70;color:#8a90c0;box-shadow:0 3px 0 #23264a;}
+.up button.max{background:#2c6b4a;color:#cfeeda;box-shadow:0 3px 0 #1c4530;}
+.up.locked{opacity:.55;}
+.up .cost{display:block;font-size:11px;opacity:.9;margin-top:1px;}
+
+/* album */
+.alb{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;}
+.card{aspect-ratio:1/1.15;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;
+  position:relative;overflow:hidden;transition:transform .07s;}
+.card:active{transform:scale(.95);}
+.card.got{background:linear-gradient(#232a5c,#1a1f47);border-color:var(--gold2);}
+.card.locked{opacity:.5;cursor:default;}
+.card .cf{font-size:26px;}
+.card .cn{font-size:10.5px;color:#cfd3ff;text-align:center;padding:0 3px;line-height:1.25;}
+.card.got.unread::after{content:"NEW";position:absolute;top:5px;right:5px;font-size:8px;font-weight:800;
+  color:#fff;background:#ff5a6b;border-radius:6px;padding:1px 4px;}
+
+/* personal letter tab */
+#tabLetterBody{text-align:center;padding:10px 6px;}
+.pl-env{background:repeating-linear-gradient(#f3ead2,#f3ead2 26px,#e7dcbf 27px);
+  color:#3a2f20;border-radius:8px;padding:20px 18px;margin:6px auto;max-width:360px;text-align:left;
+  box-shadow:0 10px 30px rgba(0,0,0,.5);position:relative;line-height:2;font-size:15px;min-height:120px;}
+.pl-env .to{font-size:13px;color:#8a6a3a;margin-bottom:10px;letter-spacing:1px;}
+.pl-hint{color:#9aa0d8;font-size:12.5px;margin-top:12px;line-height:1.7;}
+.pl-progress{height:8px;background:rgba(255,255,255,.1);border-radius:6px;margin:14px auto 4px;max-width:300px;overflow:hidden;}
+.pl-progress i{display:block;height:100%;background:linear-gradient(90deg,#f6dd97,#e0a94e);border-radius:6px;transition:width .5s;}
+
+/* ---------- stage clear panel ---------- */
+#runDone .stars{font-size:30px;letter-spacing:3px;filter:drop-shadow(0 0 8px rgba(245,214,138,.6));}
+#runDone .rbtns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center;}
+/* ---------- stage map ---------- */
+.rgh{font-size:13px;font-weight:800;color:#cfd3ff;margin:12px 2px 7px;letter-spacing:1px;}
+.stgrow{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;}
+.stg{aspect-ratio:1/1;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .07s;}
+.stg:active{transform:scale(.92);}
+.stg.done{background:linear-gradient(#243a2c,#1c2c22);border-color:#4a7a58;}
+.stg.lock{opacity:.42;cursor:default;}
+.stg .sn{font-size:15px;font-weight:800;color:#fff;}
+.stg .ss{font-size:10px;color:var(--gold);letter-spacing:1px;margin-top:1px;}
+/* ---------- personal letter list ---------- */
+.plrow{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.04);
+  border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:9px;cursor:pointer;transition:transform .07s;}
+.plrow:active{transform:scale(.98);}
+.plrow.lock{opacity:.5;cursor:default;}
+.plrow.final{border-color:var(--gold2);background:linear-gradient(rgba(224,169,78,.14),rgba(255,255,255,.03));}
+.plrow .pi{font-size:26px;width:34px;text-align:center;flex-shrink:0;}
+.plrow .pt{font-weight:800;font-size:14px;color:#fff;}
+.plrow .psub{font-size:11.5px;color:#9aa0d8;margin-top:2px;}
+
+/* ---------- narration ---------- */
+#narration{z-index:80;display:flex;flex-direction:column;justify-content:flex-end;
+  background:linear-gradient(rgba(4,6,20,0) 35%,rgba(4,6,20,.75));}
+#narration.dim{background:rgba(4,6,20,.9);}
+.nbox{margin:0 16px 30px;background:linear-gradient(#20244e,#181b3c);border:1px solid var(--line);
+  border-radius:16px;padding:20px 20px 16px;box-shadow:0 14px 40px rgba(0,0,0,.6);}
+.nbox .who{font-size:12px;color:var(--gold);font-weight:800;letter-spacing:2px;margin-bottom:8px;}
+.nbox .txt{font-size:16px;line-height:1.9;min-height:3.4em;color:#e9e4f0;word-break:keep-all;}
+.nbox .nx{text-align:right;color:#8b90c8;font-size:12px;margin-top:10px;}
+.nbox .nx::after{content:"▼";margin-left:6px;display:inline-block;animation:bob 1s infinite;}
+@keyframes bob{50%{transform:translateY(3px);}}
+
+/* ---------- reading a letter ---------- */
+#reader{z-index:90;background:rgba(4,6,20,.82);display:flex;align-items:center;justify-content:center;padding:20px;}
+.rcard{background:repeating-linear-gradient(#f6efdb,#f6efdb 28px,#ece2c6 29px);color:#3a2f20;
+  width:100%;max-width:400px;max-height:84%;overflow:auto;border-radius:8px;padding:26px 24px;
+  box-shadow:0 20px 60px rgba(0,0,0,.6);position:relative;}
+.rcard .rstamp{position:absolute;top:14px;right:16px;font-size:30px;transform:rotate(9deg);opacity:.9;}
+.rcard .rt{color:#9a6a2e;font-size:12px;letter-spacing:2px;font-weight:800;}
+.rcard .rfrom{font-size:12.5px;color:#7a6a48;margin:2px 0 14px;}
+.rcard p{font-size:15.5px;line-height:2;margin:0 0 12px;word-break:keep-all;}
+.rcard .rsign{text-align:right;font-style:italic;color:#7a6a48;font-size:14px;margin-top:8px;}
+.rcard .rclose{display:block;margin:16px auto 2px;}
+
+/* ---------- ending ---------- */
+#ending{z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:32px;background:linear-gradient(#0c1030,#20264f 55%,#5a4a6e 100%);}
+#ending .big{font-size:56px;margin-bottom:8px;}
+#ending h2{font-size:24px;letter-spacing:4px;margin:6px 0 16px;color:#fff;}
+#ending p{max-width:340px;line-height:2;color:#e6e2f2;font-size:15px;word-break:keep-all;}
+.fadein{animation:fadein 1.3s both;}
+@keyframes fadein{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+
+#toast{position:absolute;left:50%;top:120px;transform:translateX(-50%) translateY(-14px);z-index:70;
+  background:rgba(10,12,36,.94);border:1px solid var(--line);color:#f5d68a;padding:8px 18px;border-radius:20px;
+  font-size:13px;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TITLE -->
+  <div id="title" class="screen">
+    <div class="moon">🌙</div>
+    <h1>밤하늘 우체국</h1>
+    <div class="sub">— 닿지 못한 마음을 배달합니다 —</div>
+    <button class="btn" id="startBtn">첫 밤을 시작하기</button>
+    <button class="btn ghost" id="contBtn" style="margin-top:14px;display:none;">이어서 하기</button>
+  </div>
+
+  <!-- GAME -->
+  <div id="game" class="screen hidden">
+    <div id="hud">
+      <div class="hudrow">
+        <div class="stat grow">
+          <span style="font-size:18px">✨</span>
+          <div><span class="big" id="stardust">0</span> <span class="rate" id="rate"></span>
+            <div class="lbl">별가루</div></div>
+        </div>
+        <div class="stat">
+          <span style="font-size:16px">💌</span>
+          <div><span class="big" id="delivered" style="font-size:16px">0</span>
+            <div class="lbl">배달한 편지</div></div>
+        </div>
+      </div>
+      <div class="hudrow">
+        <div class="nightbadge" id="nightBadge">🌌 첫째 밤 · 맑음</div>
+        <div class="nightbadge" id="lanternBadge" style="margin-left:8px">🏮 등불 Lv.0</div>
+        <div class="nightbadge" id="soundBtn" style="margin-left:auto;cursor:pointer">🔊 소리</div>
+      </div>
+    </div>
+
+    <div id="playfield">
+      <canvas id="sky"></canvas>
+      <div id="combo"></div>
+      <div id="hint">✦ 별을 이어 편지를 배달하세요 · 단, 선을 겹치면 안 돼요! ✦</div>
+      <div id="runDone" class="hidden">
+        <div class="t">오늘 밤 배달 완료!</div>
+        <div class="g" id="runDoneG">+0 별가루</div>
+        <button class="btn sm" id="nextRunBtn">다음 배달 ▶</button>
+      </div>
+    </div>
+
+    <div id="tabbar">
+      <div class="tab" data-tab="map"><span class="ic">🗺️</span>배달지도<span class="dot"></span></div>
+      <div class="tab" data-tab="shop"><span class="ic">🏮</span>우체국<span class="dot"></span></div>
+      <div class="tab" data-tab="album"><span class="ic">📖</span>도감<span class="dot"></span></div>
+      <div class="tab" data-tab="letter"><span class="ic">✉️</span>나의 편지<span class="dot"></span></div>
+    </div>
+  </div>
+
+  <!-- SHEET -->
+  <div id="sheet">
+    <div class="sheetbox">
+      <div class="sheethead"><h2 id="sheetTitle"></h2><span class="x" id="sheetX">✕</span></div>
+      <div class="sheetbody" id="sheetBody"></div>
+    </div>
+  </div>
+
+  <!-- NARRATION -->
+  <div id="narration" class="screen hidden">
+    <div class="nbox">
+      <div class="who" id="nWho"></div>
+      <div class="txt" id="nTxt"></div>
+      <div class="nx" id="nNx">다음</div>
+    </div>
+  </div>
+
+  <!-- READER -->
+  <div id="reader" class="screen hidden">
+    <div class="rcard">
+      <div class="rstamp" id="rStamp">✉️</div>
+      <div class="rt" id="rTitle"></div>
+      <div class="rfrom" id="rFrom"></div>
+      <div id="rBody"></div>
+      <div class="rsign" id="rSign"></div>
+      <button class="btn ghost sm rclose" id="rClose">가만히 접어두기</button>
+    </div>
+  </div>
+
+  <!-- ENDING -->
+  <div id="ending" class="screen hidden"></div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+"use strict";
+(function(){
+const $=s=>document.querySelector(s);
+const SAVE="night_post_save_v1";
+
+/* ================= STORY DATA ================= */
+const intro=[
+ {who:"",t:"눈을 떴을 때, 당신은 처음 보는 우체국 한가운데에 서 있었다. 벽시계는 3시에 멈춰 있었다."},
+ {who:"",t:"창밖은 온통 밤. 별들이 손에 잡힐 듯 가까웠다. 이상하게도 춥지 않았고… 당신은 자신의 이름조차 떠올릴 수 없었다."},
+ {who:"우체국장",t:"“어서 오게. 오래 기다렸다네. 오늘부터 자네가 이곳의 야간 배달부일세.”"},
+ {who:"우체국장",t:"“여기 쌓인 편지들은 말이지, 살아서 끝내 전하지 못한 마음들이라네. 떠난 이에게 못다 한 인사, 남은 이에게 못 부친 사랑… 그런 것들.”"},
+ {who:"우체국장",t:"“배달 방법은 이렇다네. 밤하늘의 별을 손끝으로 이어, 받는 이의 별까지 길을 밝히게. 길게 이을수록 별가루가 쏟아지지.”"},
+ {who:"우체국장",t:"“단, 한 번 그은 별길은 두 번 가로지를 수 없어. 이미 그은 선과 겹치지 않도록, 잘 돌아서 이어야 하네. 그게 이 일의 묘미지.”"},
+ {who:"우체국장",t:"“그 별가루로 등불을 밝히고, 야간열차를 늘리게. 그럼 더 먼 별까지, 더 많은 마음을 보낼 수 있어.”"},
+ {who:"우체국장",t:"“아, 그리고 한 가지. 가장 밝은 별을 통해 보낸 편지는… 남은 이의 꿈속까지 닿는다네. 잊지 말게.”"},
+ {who:"",t:"국장은 당신의 가방을 가리켰다. 그 안엔, 낡을 대로 낡아 받는 이의 이름조차 보이지 않는 편지 한 통이 들어 있었다."},
+ {who:"우체국장",t:"“그건… 자네가 직접 배달해야 할 편지라네. 하지만 아직은 아니야. 저 밤하늘의 별자리를 한 구역씩 밝혀 나가다 보면, 자네의 잃어버린 기억이 한 조각씩 되살아날 걸세.”"},
+ {who:"",t:"[별을 겹치지 않게 이어 편지를 배달하세요. 구역을 하나씩 정복할수록, 당신 자신의 이야기가 조각조각 드러납니다.]"},
+];
+
+// 배달한 편지 수 임계값마다 해금되는 사연들
+const VIGNETTES=[
+ {th:3, icon:"🧣", who:"먼저 간 아내에게, 옆집 노인이", title:"김치냉장고 비밀번호",
+  body:["여보. 김치냉장고 비밀번호가 우리 결혼기념일인 거, 삼십 년 만에야 알았소.",
+        "당신이 담가둔 김치, 아까워서 조금씩 아껴 먹었더니 이제 바닥이 보이는구려.",
+        "다음 생엔 내가 먼저 담가주리다. 그러니 조금만 기다려주오."],
+  sign:"— 당신의 영감이"},
+ {th:12, icon:"🎂", who:"별이 된 아기에게, 엄마가", title:"매년 사는 케이크",
+  body:["아가야. 세상 구경 한 번 제대로 못 시켜줘서, 엄마가 참 미안해.",
+        "그래도 엄마는 매년 네 생일에 케이크를 산단다. 초는 한 개씩 늘려가면서.",
+        "촛불은 네가 부는 거야. 알지? 후— 하고, 예쁜 소원 빌면서."],
+  sign:"— 너를 안아보지도 못한 엄마가"},
+ {th:30, icon:"🎖️", who:"어린 동생에게, 형이", title:"울지 마라, 사내자식이",
+  body:["막내야. 형이 먼 곳으로 가게 됐다. 부모님, 네가 좀 부탁한다.",
+        "네가 커서 이 편지를 읽을 때쯤이면, 형이 왜 웃으며 갔는지 알게 될 거야.",
+        "울지 마라, 사내자식이. …아니다. 울고 싶으면 실컷 울어도 돼. 형은 괜찮으니까."],
+  sign:"— 언제나 네 편이던 형이"},
+ {th:70, icon:"⚓", who:"부둣가의 아내에게, 뱃사람이", title:"바다가 되어",
+  body:["여보, 파도가 너무 높아 아무래도 오늘은 돌아가지 못할 것 같소.",
+        "부둣가 그 자리에서 이제 그만 기다리시오. 밤바람 차갑소.",
+        "나는 바다가 되어, 매일 아침 당신 창가로 밀려가리다. 파도 소리 들리거든, 나인 줄 아시오."],
+  sign:"— 당신의 서방이"},
+ {th:130, icon:"🐕", who:"무지개다리 건넌 보리에게, 주인이", title:"산책 갈 사람이 없어",
+  body:["보리야. 거기 무지개다리는 안 아파? 다리 절뚝이던 거 다 나았어?",
+        "나 이제 초등학교 3학년 됐다? 근데 너 없으니까, 같이 산책 갈 사람이 없더라.",
+        "거기서 공 많이 물어와. 착하지, 우리 보리. 나중에 내가 가면 그때 또 같이 뛰자."],
+  sign:"— 너의 하나뿐인 가족이"},
+ {th:220, icon:"🌼", who:"손주에게, 할머니가", title:"네가 활짝 웃어라",
+  body:["우리 강아지. 할미 없다고 밥 거르지 말고, 끼니 꼭 챙겨 먹어라.",
+        "마당 꽃은 안 돌봐도 괜찮다. 잡초 좀 나면 어떠냐.",
+        "대신 네가 활짝 웃어라. 네 웃는 얼굴이, 그게 바로 할미 정원이란다."],
+  sign:"— 언제나 네 편인 할미가"},
+ {th:340, icon:"🌸", who:"엇갈린 첫사랑에게", title:"스무 살의 너에게",
+  body:["스무 살의 너에게 끝내 고백하지 못한 게, 내 평생의 후회였다.",
+        "이제 와 부치는 이 편지가 얼마나 우스운지 나도 안다.",
+        "그래도, 혹시 그곳에서 다시 만난다면— 그땐 처음처럼 서툴게, 우리 다시 웃어보자."],
+  sign:"— 그해 봄의 너를 기억하는 이가"},
+ {th:520, icon:"👴", who:"돌아가신 아버지에게, 딸이", title:"우리 아빠 이름",
+  body:["아빠. 마지막엔 제 이름도 잊으셨죠. 저를 보고 “누구시오” 하셨잖아요.",
+        "괜찮아요, 아빠. 아빠가 절 잊어도, 제가 아빠를 기억하면 되니까.",
+        "김. 영. 수. 우리 아빠 이름. 제가 평생, 하루도 안 잊고 기억할게요."],
+  sign:"— 아빠의 하나뿐인 딸이"},
+ {th:760, icon:"🎧", who:"먼저 떠난 친구에게", title:"네 몫까지 산다는 거",
+  body:["야. 네 몫까지 살라며. 근데 그거, 생각보다 되게 어렵더라.",
+        "오늘 길에서 네가 좋아하던 노래 나와서, 그 자리에 한참 서서 울었다.",
+        "잘 지내지? 나도 잘 지낼게. 이번엔 진짜로. 그러니까 너도 거기서 잘 지내야 돼."],
+  sign:"— 너의 오랜 친구가"},
+ {th:1100, icon:"🌷", who:"일찍 떠난 엄마에게", title:"엄마가 못 본 스무 번의 봄",
+  body:["엄마. 나 이만큼 컸어. 엄마가 못 본 스무 번의 봄이 지나갔어.",
+        "미안해. 나 이제 엄마 손맛도, 목소리도 잘 기억이 안 나.",
+        "그래도 이건 알아. 엄마가 날 아주 많이 사랑했다는 거. …그거면 됐어, 엄마. 그거면 충분해."],
+  sign:"— 엄마의 아기였던 내가"},
+];
+
+// '나의 편지' 연작 — 각 구역(0~6)의 최종 관문을 깰 때마다 한 조각씩 되살아난다.
+const PERSONAL=[
+ {icon:"👣",title:"되찾은 기억 · 작은 손",from:"— 잃어버린 나의 기억에서",
+  body:["조각난 기억 하나가 떠올랐다. 작은 손이 내 검지를 꼭 쥐고 있다.",
+        "딸아이, 별이. 다섯 살. “아빠, 목말 태워줘!” 하고 팔을 뻗던 아이.",
+        "그 무렵의 나는, 세상을 다 가진 사람처럼 웃고 있었다."],sign:""},
+ {icon:"🌟",title:"되찾은 기억 · 제일 밝은 별",from:"— 잃어버린 나의 기억에서",
+  body:["별이는 어둠을 무서워했다. 밤마다 내 품을 파고들며 울었지.",
+        "그럴 때면 나는 창밖을 가리켰다. “무서우면 저기, 제일 밝은 별을 봐.”",
+        "“아빠가 언제나 저 별에서, 우리 별이를 지켜볼게.” 그제야 아이는 새근새근 잠들었다."],sign:""},
+ {icon:"🚪",title:"되찾은 기억 · 다녀올게",from:"— 잃어버린 나의 기억에서",
+  body:["그날 아침도 여느 때와 똑같았다. “아빠 다녀올게.”",
+        "현관에서 작은 손을 흔드는 아이에게, 나는 늘 하던 인사를 하고 문을 나섰다.",
+        "그 인사가… 마지막이 될 줄은. 그날, 나는 끝내 집으로 돌아가지 못했다."],sign:""},
+ {icon:"🏮",title:"깨달음 · 이곳의 정체",from:"— 잃어버린 나의 기억에서",
+  body:["이제야 알겠다. 이 우체국은, 미처 작별하지 못한 이들이 마지막 인사를 부치고 떠나는 정거장.",
+        "국장은 말했다. “자네도 이제 편지를 부치고, 가벼운 몸으로 떠나면 되네.”",
+        "하지만 나는 차마 펜을 들 수 없었다. 떠나는 게 두려웠던 게 아니다. …그 애를 두고 가는 게 두려웠다."],sign:""},
+ {icon:"💌",title:"보낸 편지 · 잘 자라, 우리 딸",from:"— 내가 별이에게 부친 편지",
+  body:["용기를 내어, 나는 별이에게 편지를 썼다. 가장 밝은 별에 실어 보냈다.",
+        "“무서워 말렴. 오늘 밤부터 네 창가에 가장 밝게 빛나는 별, 그게 아빠야. 늘 지켜볼게.”",
+        "그날 밤 별이는 꿈결에 방긋 웃으며 “아빠…” 하고 불렀다. 나는 이제 떠날 수 있었다. …그런데도, 떠나지 않았다."],sign:""},
+ {icon:"🎞️",title:"남은 자 · 편지들 사이로",from:"— 우체국에 남기로 한 나",
+  body:["나는 우체국에 남았다. 매일 수천 통의 편지가 이 별을 스쳐 지나간다.",
+        "그 흐름 속에서 나는 별이의 소식을 한 조각씩 주웠다. 학교에 가고, 첫사랑에 울고,",
+        "웨딩드레스를 입고, 제 아이의 손을 잡고… 나는 배달부인 채로, 딸의 온 생을 멀리서 배웅했다."],sign:""},
+ {icon:"🕯️",title:"흐려지는 별빛",from:"— 우체국에 남기로 한 나",
+  body:["긴 세월이 흘러, 별이의 별빛이 조금씩 흐려지기 시작했다. 나는 까닭 모를 두려움에 떨었다.",
+        "국장이 물었다. “어째서 아직도 떠나지 않나?” 나는 대답했다. “…아직, 못 한 게 있어서요.”",
+        "무엇을 기다리는지 나조차 알 수 없었다. 그저, 여기 있어야만 할 것 같았다."],sign:""},
+];
+
+// 반전 — 마지막 관문 클리어 시 도착하는 '딸의 편지'
+const FINAL_LETTER={
+ title:"아빠에게",
+ stamp:"💫",
+ from:"받는 이 · 아빠에게  /  보낸 이 · 별이",
+ body:[
+  "아빠에게.",
+  "나 이제 여든이 넘었어. 아빠가 그렇게 가고 나서, 나는 밤이 무서울 때마다 창밖 제일 밝은 별을 봤어.",
+  "그러면 정말 하나도 안 무서웠어. 아빠가 지켜준다고 했잖아. 그 약속 하나로, 나 참 씩씩하게 살았어.",
+  "좋은 사람도 만나고, 예쁜 아이도 키우고, 많이 웃었어. 아빠 덕분이야. 정말로.",
+  "그런데 아빠, 이제 내가 갈 시간인가 봐. 근데 있잖아, 하나도 안 무서워.",
+  "이번엔 내가 아빠한테 갈게. 거기 제일 밝은 별에서, 조금만 기다려줘.",
+  "이번엔… 내가 아빠 손 잡아줄게."
+ ],
+ sign:"— 아빠의 다섯 살 별이가, 여든의 별이가"
+};
+
+/* ================= UPGRADES ================= */
+const UP={
+ lantern:{icon:"🏮",name:"등불 밝히기",max:8,
+   desc:"배달 별가루 ×1.3 · 밤하늘이 한층 환해진다",
+   cost:l=>[120,800,4000,20000,90000,400000,1800000,8000000][l],
+   goal:"밤을 밝히는 든든한 불빛"},
+ refine:{icon:"✨",name:"별가루 정제소",max:20,
+   desc:"모든 별가루 획득량 ×1.4",
+   cost:l=>Math.floor(30*Math.pow(2.0,l))},
+ combo:{icon:"💫",name:"섬세한 손끝",max:12,
+   desc:"연이어 이을 때 콤보 배수가 더 가파르게 오른다",
+   cost:l=>Math.floor(60*Math.pow(2.3,l))},
+ train:{icon:"🚂",name:"야간열차",max:999,
+   desc:"가만히 둬도 편지를 자동으로 배달한다 (+0.15통/초)",
+   cost:l=>Math.floor(40*Math.pow(1.18,l))},
+ sorter:{icon:"🗂️",name:"자동 분류기",max:8,
+   desc:"한 번의 배달에 등장하는 편지 별이 +1개 늘어난다",
+   cost:l=>Math.floor(80*Math.pow(2.6,l))},
+ dream:{icon:"🌙",name:"꿈결 우편",max:6,
+   desc:"자리를 비운 동안의 오프라인 수익이 늘어난다",
+   cost:l=>Math.floor(200*Math.pow(3,l))},
+};
+const NIGHTS=["첫째","둘째","셋째","넷째","다섯째","여섯째","일곱째","여덟째","아홉째","열째"];
+const WEATHERS=[
+ {n:"맑음",p:"clear"},{n:"별똥별 밤",p:"meteor"},{n:"옅은 안개",p:"fog"},{n:"보름달",p:"moon"}
+];
+
+/* ================= STATE ================= */
+let S=null;
+function fresh(){return{
+  started:true,intro:false,
+  stardust:0,totalEarned:0,delivered:0,
+  up:{lantern:0,refine:0,combo:0,train:0,sorter:0,dream:0},
+  vigSeen:[],       // indices of vignettes read
+  vigUnlocked:[],   // unlocked (available in album)
+  personalStage:0,  // = lantern level (mirror)
+  night:0,weather:0,
+  ending:false,sound:true,
+  stage:0,best:{},endless:0,persUnlocked:[],
+  lastTime:Date.now(),
+};}
+function save(){try{S.lastTime=Date.now();localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){}}
+function load(){try{const s=localStorage.getItem(SAVE);return s?JSON.parse(s):null;}catch(e){return null;}}
+
+/* derived */
+function letterValue(){return 2*Math.pow(1.3,S.up.lantern)*Math.pow(1.4,S.up.refine);}
+function comboStep(){return 0.12+S.up.combo*0.05;}
+function trainRate(){return S.up.train*0.15;}
+function passivePerSec(){return trainRate()*letterValue();}
+function lettersPerRun(){return 4+S.up.sorter;}
+
+/* ================= AUDIO ================= */
+let AC=null,pad=null,padGain=null,soundOn=true;
+function actx(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();}
+function ping(freq,dur,type,vol,when){if(!soundOn||!AC)return;const t=when||AC.currentTime;
+  const o=AC.createOscillator(),g=AC.createGain();o.type=type||"sine";o.frequency.value=freq;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.12,t+.02);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.05);}
+function startPad(){actx();if(!AC||pad)return;
+  pad=AC.createOscillator();const p2=AC.createOscillator();padGain=AC.createGain();
+  pad.type="sine";pad.frequency.value=110;p2.type="sine";p2.frequency.value=164.81;
+  padGain.gain.value=0.04;pad.connect(padGain);p2.connect(padGain);padGain.connect(AC.destination);
+  pad.start();p2.start();pad._p2=p2;}
+const MEL=[523.25,587.33,659.25,783.99,880]; // C D E G A
+function deliverChime(combo){actx();if(!AC)return;
+  const idx=Math.min(MEL.length-1,Math.floor((combo-1)/2));
+  ping(MEL[idx],0.35,"sine",0.13);
+  ping(MEL[idx]*2,0.25,"triangle",0.05,AC.currentTime+0.02);}
+function sfx(n){actx();if(!AC)return;
+  if(n==="star")ping(660,0.12,"triangle",0.06);
+  else if(n==="buy"){ping(523,0.12,"sine",0.1);ping(784,0.16,"sine",0.09,AC.currentTime+0.06);}
+  else if(n==="letter"){[440,554,659,880].forEach((f,i)=>ping(f,0.5,"sine",0.1,AC.currentTime+i*0.1));}
+  else if(n==="done"){[523,659,784,1046,1318].forEach((f,i)=>ping(f,0.4,"triangle",0.1,AC.currentTime+i*0.08));}
+  else if(n==="block")ping(150,0.16,"sawtooth",0.06);
+  else if(n==="click")ping(500,0.05,"square",0.04);}
+function applySound(){
+  const b=$("#soundBtn");if(b)b.textContent=soundOn?"🔊 소리":"🔇 무음";
+  if(padGain)padGain.gain.value=soundOn?0.04:0;
+}
+function toggleSound(){
+  soundOn=!soundOn;
+  if(soundOn){actx();startPad();}
+  applySound();
+  if(S)S.sound=soundOn;
+}
+
+/* ================= STAGES ================= */
+const REGIONS=[
+ {name:"가까운 마을의 별",shape:"scatter",wx:0},
+ {name:"붉은 사막의 별",shape:"arc",wx:1},
+ {name:"푸른 물결의 별",shape:"wave",wx:2},
+ {name:"하얀 눈의 별",shape:"radial",wx:3},
+ {name:"노란 들판의 별",shape:"grid",wx:0},
+ {name:"첫 봄의 별",shape:"spiral",wx:2},
+ {name:"깊은 밤의 별",shape:"scatter",wx:3},
+ {name:"가장 먼 별",shape:"ring",wx:1},
+];
+const SPR=6, TOTAL_STAGES=REGIONS.length*SPR; // 48
+function stageDef(idx){
+  const inCampaign=idx<TOTAL_STAGES;
+  const region=inCampaign?Math.floor(idx/SPR):(idx%REGIONS.length);
+  const within=idx%SPR;
+  const letters=Math.min(inCampaign?15:20, 3+Math.floor(idx/2));
+  const plains=Math.min(12, 1+Math.floor(idx/4))+S.up.sorter;
+  const bonus=(idx%3===2)?1:0;
+  const R=REGIONS[region];
+  return{idx,region,within,letters,plains,bonus,shape:R.shape,wx:R.wx,
+    name:inCampaign?(R.name+" "+(within+1)+"관문"):("무한의 밤 "+(idx-TOTAL_STAGES+1)),
+    num:idx+1};
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+// 정규좌표(0~1) 배열 생성 — 도형별
+function shapePoints(shape,n,rng){
+  const P=[],j=()=>(rng()-0.5)*0.05;
+  if(shape==="scatter"){
+    let tries=0;while(P.length<n&&tries++<400){const x=0.08+rng()*0.84,y=0.08+rng()*0.84;
+      if(P.every(p=>Math.hypot(p.x-x,p.y-y)>0.13)){P.push({x,y});}}
+    while(P.length<n)P.push({x:0.1+rng()*0.8,y:0.1+rng()*0.8});
+  }else if(shape==="arc"){
+    for(let i=0;i<n;i++){const t=n>1?i/(n-1):0.5;P.push({x:0.1+0.8*t,y:0.72-0.5*Math.sin(Math.PI*t)+j()});}
+  }else if(shape==="wave"){
+    for(let i=0;i<n;i++){const t=n>1?i/(n-1):0.5;P.push({x:0.1+0.8*t,y:0.5+0.3*Math.sin(t*Math.PI*3)+j()});}
+  }else if(shape==="radial"){
+    for(let i=0;i<n;i++){const a=2*Math.PI*i/n - Math.PI/2;const r=0.32;
+      P.push({x:0.5+r*Math.cos(a)+j(),y:0.5+r*0.85*Math.sin(a)+j()});}
+  }else if(shape==="grid"){
+    const cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols);
+    for(let i=0;i<n;i++){const c=i%cols,r=Math.floor(i/cols);
+      P.push({x:0.14+0.72*(cols>1?c/(cols-1):0.5)+j(),y:0.14+0.72*(rows>1?r/(rows-1):0.5)+j()});}
+  }else if(shape==="spiral"){
+    for(let i=0;i<n;i++){const t=n>1?i/(n-1):0;const a=t*Math.PI*3.3;const r=0.06+0.36*t;
+      P.push({x:0.5+r*Math.cos(a)+j(),y:0.5+r*0.85*Math.sin(a)+j()});}
+  }else{ // ring
+    for(let i=0;i<n;i++){const a=2*Math.PI*i/n - Math.PI/2;const r=0.4;
+      P.push({x:0.5+r*Math.cos(a)+j(),y:0.5+r*0.82*Math.sin(a)+j()});}
+  }
+  return P;
+}
+function stageUnlocked(idx){return idx===0 || (S.best[idx-1]|0)>0;}
+
+/* ================= CANVAS DELIVERY ================= */
+const cv=$("#sky"),cx=cv.getContext("2d");
+let CW,CH,DPR=1;
+let bgStars=[],weatherP=[];
+let deliverStars=[],route=[],combo=0,drawing=false,runGain=0,runActive=false,runLetters=0;
+let floats=[],trainX=-1,trainTimer=0;
+let pulse=0;
+
+function resizeCanvas(){
+  const pf=$("#playfield").getBoundingClientRect();
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  CW=pf.width;CH=pf.height;
+  cv.width=CW*DPR;cv.height=CH*DPR;cx.setTransform(DPR,0,0,DPR,0,0);
+  if(bgStars.length===0)initBg();
+}
+function initBg(){
+  bgStars=[];for(let i=0;i<70;i++)bgStars.push({x:Math.random(),y:Math.random(),
+    r:Math.random()*1.4+.3,tw:Math.random()*6,sp:Math.random()*.02+.005});
+}
+function spawnWeather(){
+  weatherP=[];const w=WEATHERS[S.weather].p;
+  if(w==="meteor"){for(let i=0;i<3;i++)weatherP.push(meteor());}
+  else if(w==="fog"){for(let i=0;i<5;i++)weatherP.push({x:Math.random()*CW,y:Math.random()*CH,r:80+Math.random()*80,a:.04+Math.random()*.04});}
+}
+function meteor(){return{x:Math.random()*CW,y:-20,vx:-2-Math.random()*2,vy:3+Math.random()*3,life:1,bonus:false};}
+
+let curStageIdx=0,stageLifted=false;
+function dedupeStars(pad){
+  for(let i=0;i<deliverStars.length;i++)for(let k=0;k<i;k++){
+    const a=deliverStars[i],b=deliverStars[k];const d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(d<32){const ang=Math.atan2((a.y-b.y)||0.01,(a.x-b.x)||0.01);
+      a.x=b.x+Math.cos(ang)*32;a.y=b.y+Math.sin(ang)*32;}
+  }
+  // 화면 안으로 클램프 + x좌표를 미세하게 다르게 해 '겹치지 않는 한붓 해답' 존재를 보장
+  deliverStars.forEach((s,i)=>{s.x=Math.min(CW-pad,Math.max(pad,s.x))+i*0.01;
+    s.y=Math.min(CH-pad,Math.max(pad,s.y));});
+}
+function spawnStage(idx){
+  curStageIdx=idx;
+  const def=stageDef(idx);
+  S.stage=Math.max(S.stage,Math.min(idx,TOTAL_STAGES)); // 진행 표시용
+  deliverStars=[];route=[];combo=0;runGain=0;runActive=true;stageLifted=false;
+  const pad=40;
+  const rng=mulberry32(9973*(idx+1)+(def.region+1)*131);
+  const toXY=p=>({x:pad+Math.min(1,Math.max(0,p.x))*(CW-2*pad),
+                  y:pad+Math.min(1,Math.max(0,p.y))*(CH-2*pad)});
+  shapePoints(def.shape,def.letters,rng).forEach(p=>{const q=toXY(p);
+    deliverStars.push({x:q.x,y:q.y,letter:true,done:false,lit:false,r:9});});
+  shapePoints("scatter",def.plains,rng).forEach(p=>{const q=toXY(p);
+    deliverStars.push({x:q.x,y:q.y,letter:false,done:false,lit:false,r:5});});
+  if(def.bonus){const q=toXY(shapePoints("scatter",1,mulberry32(idx*77+7))[0]);
+    deliverStars.push({x:q.x,y:q.y,letter:false,bonus:true,done:false,lit:false,r:8});}
+  dedupeStars(pad);
+  S.weather=def.wx;spawnWeather();refreshHUD();
+  $("#runDone").classList.add("hidden");
+  $("#hint").textContent="✦ "+def.name+" · 편지 별 "+def.letters+"개를 겹치지 않게 이어요 ✦";
+  showHint(true);
+}
+function endRun(){
+  if(!runActive){drawing=false;combo=0;setCombo();return;}
+  drawing=false;combo=0;setCombo();
+  const remLetters=deliverStars.filter(s=>s.letter&&!s.done).length;
+  if(remLetters>0){stageLifted=true;return;} // 다 잇기 전에 손을 뗌 → 한붓 실패
+  // ---- 스테이지 클리어 ----
+  runActive=false;sfx("done");
+  const def=stageDef(curStageIdx);
+  const allConnected=deliverStars.every(s=>s.done);
+  let rating=1; if(!stageLifted)rating++; if(allConnected)rating++;
+  const clearBonus=Math.floor(runGain*0.4 + letterValue()*(def.letters*3+curStageIdx*2)*rating);
+  gainStardust(clearBonus,true);
+  const totalGain=runGain+clearBonus;
+  const firstClear=!(S.best[curStageIdx]|0);
+  if((S.best[curStageIdx]|0)<rating)S.best[curStageIdx]=rating;
+  S.stage=Math.max(S.stage,Math.min(curStageIdx+1,TOTAL_STAGES));
+  if(curStageIdx>=TOTAL_STAGES)S.endless=Math.max(S.endless,curStageIdx-TOTAL_STAGES+1);
+  save();markTab("map");
+  // 마지막 관문 첫 클리어 → 진짜 결말
+  if(firstClear && curStageIdx===TOTAL_STAGES-1){startTrueFinale();return;}
+  showClearPanel(def,rating,totalGain);
+  // 구역 최종관문 첫 클리어 → 나의 편지 조각 해금
+  if(firstClear && curStageIdx<TOTAL_STAGES && def.within===SPR-1){
+    setTimeout(()=>unlockPersonal(def.region),480);
+  }
+}
+function showClearPanel(def,rating,gain){
+  const nextIdx=curStageIdx+1;
+  const stars=[0,1,2].map(i=>i<rating?"⭐":"☆").join("");
+  const el=$("#runDone");
+  el.innerHTML='<div class="t">'+def.name+' 클리어!</div>'+
+    '<div class="stars">'+stars+'</div><div class="g">+'+fmt(gain)+' 별가루</div>'+
+    '<div class="rbtns"></div>';
+  const bx=el.querySelector(".rbtns");
+  const mk=(cls,txt,fn)=>{const b=document.createElement("button");b.className=cls;b.textContent=txt;b.onclick=fn;bx.appendChild(b);};
+  mk("btn sm","다음 관문 ▶",()=>{sfx("click");spawnStage(nextIdx);});
+  mk("btn ghost sm","🗺️ 지도",()=>{sfx("click");openSheet("map");});
+  mk("btn ghost sm","↻ 다시",()=>{sfx("click");spawnStage(curStageIdx);});
+  el.classList.remove("hidden");showHint(false);
+}
+
+function pointerXY(e){const r=cv.getBoundingClientRect();
+  const t=e.touches?e.touches[0]:e;return{x:(t.clientX-r.left),y:(t.clientY-r.top)};}
+function nearStar(x,y){let best=-1,bd=1e9;
+  deliverStars.forEach((s,i)=>{if(s.done)return;const d=Math.hypot(s.x-x,s.y-y);
+    if(d<24&&d<bd){bd=d;best=i;}});return best;}
+
+/* --- 선 교차 판정 (한 붓 그리기: 겹치면 안 됨) --- */
+function ccw(a,b,c){return (c.y-a.y)*(b.x-a.x)>(b.y-a.y)*(c.x-a.x);}
+function segCross(p1,p2,p3,p4){
+  return ccw(p1,p3,p4)!==ccw(p2,p3,p4) && ccw(p1,p2,p3)!==ccw(p1,p2,p4);
+}
+function wouldCross(i){
+  if(route.length<2)return false;
+  const A=deliverStars[route[route.length-1]],B=deliverStars[i];
+  for(let k=0;k<route.length-2;k++){ // 마지막(인접) 선분은 시작점을 공유하므로 제외
+    const C=deliverStars[route[k]],D=deliverStars[route[k+1]];
+    if(segCross(A,B,C,D))return true;
+  }
+  return false;
+}
+let lastBlock=0;
+function blockCross(s){
+  const now=(window.performance&&performance.now)?performance.now():Date.now();
+  if(now-lastBlock<450)return;
+  lastBlock=now;
+  spawnFloat(s.x,s.y-14,"✕ 겹침","#ff6b7a");sfx("block");
+  const h=$("#hint");h.textContent="✕ 이미 그은 선과 겹쳐요 — 돌아서 이어보세요";h.style.opacity="1";
+  clearTimeout(hintTO);hintTO=setTimeout(()=>{h.style.opacity="0";},1100);
+}
+function connect(i){
+  const s=deliverStars[i];if(!s||s.done)return;
+  if(route.length&&route[route.length-1]===i)return;
+  if(route.includes(i))return;
+  if(route.length&&wouldCross(i)){blockCross(s);return;}
+  route.push(i);s.lit=true;
+  combo++;
+  const mult=1+(combo-1)*comboStep();
+  let g;
+  if(s.bonus){g=letterValue()*8*mult;spawnFloat(s.x,s.y,"⭐ +"+fmt(g),"#ffe27a");s.done=true;}
+  else if(s.letter){g=letterValue()*mult;s.done=true;deliverLetter();spawnFloat(s.x,s.y,"💌 +"+fmt(g),"#f5d68a");deliverChime(combo);}
+  else{g=Math.max(1,letterValue()*0.3*mult);spawnFloat(s.x,s.y,"+"+fmt(g),"#aab0e8");sfx("star");}
+  gainStardust(g);runGain+=g;
+  setCombo();showHint(false);
+}
+function deliverLetter(){
+  S.delivered++;
+  $("#delivered").textContent=fmt(S.delivered);
+  checkVignettes();
+}
+function setCombo(){
+  const el=$("#combo");
+  if(combo>=2){el.textContent="×"+(1+(combo-1)*comboStep()).toFixed(1)+" 콤보!";el.style.opacity="1";
+    el.style.transform="scale("+(1+Math.min(combo,20)*0.02)+")";}
+  else el.style.opacity="0";
+}
+let hintTO=null;
+function showHint(show){const h=$("#hint");
+  if(show){h.style.opacity="1";clearTimeout(hintTO);}
+  else{h.style.opacity="0";}}
+
+function spawnFloat(x,y,txt,col){floats.push({x,y,txt,col,life:1,vy:-0.6});}
+
+function gainStardust(n,silent){
+  S.stardust+=n;S.totalEarned+=n;
+  $("#stardust").textContent=fmt(S.stardust);
+}
+
+/* pointer events */
+function onDown(e){actx();if(!runActive)return;e.preventDefault();
+  const p=pointerXY(e);const i=nearStar(p.x,p.y);
+  if(i>=0){drawing=true;route=[];combo=0;connect(i);}}
+function onMove(e){if(!drawing||!runActive)return;e.preventDefault();
+  const p=pointerXY(e);const i=nearStar(p.x,p.y);
+  if(i>=0&&(!route.length||route[route.length-1]!==i))connect(i);}
+function onUp(e){if(!drawing)return;endRun();}
+cv.addEventListener("pointerdown",onDown);
+cv.addEventListener("pointermove",onMove);
+window.addEventListener("pointerup",onUp);
+cv.addEventListener("touchstart",onDown,{passive:false});
+cv.addEventListener("touchmove",onMove,{passive:false});
+window.addEventListener("touchend",onUp);
+
+/* ================= RENDER LOOP ================= */
+let lastFrame=0;
+function loop(ts){
+  const dt=Math.min(0.05,(ts-lastFrame)/1000||0);lastFrame=ts;
+  pulse+=dt;
+  // passive income
+  if(passivePerSec()>0){
+    const g=passivePerSec()*dt;gainStardust(g);
+    // occasionally auto-deliver a letter for progress
+    S._acc=(S._acc||0)+trainRate()*dt;
+    while(S._acc>=1){S._acc-=1;S.delivered++;checkVignettes();$("#delivered").textContent=fmt(S.delivered);}
+    trainTimer-=dt;
+    if(trainTimer<=0){trainX=CW+30;trainTimer=6+Math.random()*5;}
+  }
+  updateRate();
+  draw(dt);
+  requestAnimationFrame(loop);
+}
+let rateT=0;
+function updateRate(){rateT++;if(rateT%15!==0)return;
+  const r=passivePerSec();
+  $("#rate").textContent=r>0?("+"+fmt(r)+"/초"):"";
+}
+function draw(dt){
+  cx.clearRect(0,0,CW,CH);
+  // bg twinkle stars
+  for(const s of bgStars){s.tw+=s.sp*60*dt;
+    const a=.3+.5*Math.abs(Math.sin(s.tw));
+    cx.globalAlpha=a;cx.fillStyle="#dfe4ff";
+    cx.beginPath();cx.arc(s.x*CW,s.y*CH,s.r,0,7);cx.fill();}
+  cx.globalAlpha=1;
+  // weather
+  drawWeather(dt);
+  // train
+  if(trainX>-40){trainX-=90*dt;
+    cx.font="22px serif";cx.globalAlpha=.9;cx.fillText("🚂",trainX,CH-14);
+    cx.globalAlpha=.5;cx.font="13px serif";cx.fillText("💌",trainX+22,CH-16);cx.globalAlpha=1;}
+  // route lines
+  if(route.length){
+    cx.strokeStyle="rgba(245,214,138,.85)";cx.lineWidth=2.5;cx.lineCap="round";
+    cx.shadowBlur=12;cx.shadowColor="rgba(245,214,138,.8)";
+    cx.beginPath();
+    route.forEach((idx,k)=>{const s=deliverStars[idx];if(k===0)cx.moveTo(s.x,s.y);else cx.lineTo(s.x,s.y);});
+    cx.stroke();cx.shadowBlur=0;
+  }
+  // delivery stars
+  for(const s of deliverStars){
+    if(s.done&&!s.letter&&!s.bonus){continue;}
+    const glow=s.lit?1:(0.5+0.5*Math.abs(Math.sin(pulse*2+s.x)));
+    if(s.bonus&&!s.done){
+      cx.save();cx.globalAlpha=.9;cx.font="20px serif";cx.textAlign="center";
+      cx.fillText("⭐",s.x,s.y+7);cx.restore();continue;
+    }
+    // star dot
+    cx.beginPath();cx.fillStyle=s.done?"#6a70a8":(s.letter?"#f5d68a":"#cfd6ff");
+    cx.shadowBlur=s.letter?16:8;cx.shadowColor=s.letter?"rgba(245,214,138,"+glow+")":"rgba(180,190,255,.6)";
+    cx.arc(s.x,s.y,s.r*(s.lit?1:0.85+0.15*glow),0,7);cx.fill();cx.shadowBlur=0;
+    if(s.letter&&!s.done){cx.font="12px serif";cx.textAlign="center";cx.fillText("✉",s.x,s.y-13);}
+  }
+  cx.textAlign="left";
+  // floats
+  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.y+=f.vy;f.life-=dt*1.1;f.vy*=0.98;
+    if(f.life<=0){floats.splice(i,1);continue;}
+    cx.globalAlpha=Math.min(1,f.life*1.4);cx.fillStyle=f.col;cx.font="bold 15px sans-serif";
+    cx.textAlign="center";cx.fillText(f.txt,f.x,f.y);}
+  cx.globalAlpha=1;cx.textAlign="left";
+}
+function drawWeather(dt){
+  const w=WEATHERS[S.weather].p;
+  if(w==="fog"){for(const p of weatherP){cx.globalAlpha=p.a;cx.fillStyle="#aab0e8";
+    cx.beginPath();cx.arc(p.x,p.y,p.r,0,7);cx.fill();}cx.globalAlpha=1;}
+  else if(w==="meteor"){for(const m of weatherP){m.x+=m.vx;m.y+=m.vy;
+    cx.strokeStyle="rgba(255,240,200,.8)";cx.lineWidth=2;cx.beginPath();
+    cx.moveTo(m.x,m.y);cx.lineTo(m.x-m.vx*5,m.y-m.vy*5);cx.stroke();
+    if(m.y>CH+20){Object.assign(m,meteor());}}}
+  else if(w==="moon"){cx.globalAlpha=.9;cx.font="34px serif";cx.fillText("🌕",CW-46,44);cx.globalAlpha=1;}
+}
+
+/* ================= STORY / VIGNETTES ================= */
+function checkVignettes(){
+  VIGNETTES.forEach((v,i)=>{
+    if(S.delivered>=v.th&&!S.vigUnlocked.includes(i)){
+      S.vigUnlocked.push(i);
+      markTab("album");
+      toast("💌 새로운 사연이 도착했어요 · 편지 도감");
+      save();
+    }
+  });
+}
+function unlockPersonal(r){
+  if(S.persUnlocked.includes(r))return;
+  S.persUnlocked.push(r);save();markTab("letter");
+  const p=PERSONAL[r];
+  openReader(p.icon,p.title,p.from,p.body,p.sign);
+  $("#rClose").textContent="기억을 가슴에 새긴다";
+  $("#rClose").onclick=()=>{$("#reader").classList.add("hidden");sfx("click");};
+  toast("✉️ 잃어버린 기억 한 조각이 되살아났어요");
+}
+
+/* ================= UI: HUD / BADGES ================= */
+function refreshHUD(){
+  $("#stardust").textContent=fmt(S.stardust);
+  $("#delivered").textContent=fmt(S.delivered);
+  $("#lanternBadge").textContent="🏮 등불 Lv."+S.up.lantern;
+  const def=stageDef(curStageIdx);
+  $("#nightBadge").textContent="🗺️ "+def.num+"관문 · "+REGIONS[def.region].name;
+}
+
+/* ================= TABS / SHEET ================= */
+let curTab=null;
+function markTab(t){document.querySelector('.tab[data-tab="'+t+'"]').classList.add("hasnew");}
+function clearTabMark(t){document.querySelector('.tab[data-tab="'+t+'"]').classList.remove("hasnew");}
+document.querySelectorAll(".tab").forEach(el=>{
+  el.addEventListener("click",()=>{openSheet(el.dataset.tab);});
+});
+$("#sheetX").addEventListener("click",closeSheet);
+function openSheet(tab){
+  sfx("click");curTab=tab;clearTabMark(tab);
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===tab));
+  if(tab==="map"){$("#sheetTitle").textContent="🗺️ 배달지도";renderStages();}
+  else if(tab==="shop"){$("#sheetTitle").textContent="🏮 우체국 정비";renderShop();}
+  else if(tab==="album"){$("#sheetTitle").textContent="📖 편지 도감";renderAlbum();}
+  else if(tab==="letter"){$("#sheetTitle").textContent="✉️ 나의 편지";renderPersonal();}
+  $("#sheet").classList.add("open");
+}
+function closeSheet(){$("#sheet").classList.remove("open");
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("on"));curTab=null;}
+
+function renderShop(){
+  const body=$("#sheetBody");body.innerHTML="";
+  const order=["lantern","refine","combo","train","sorter","dream"];
+  order.forEach(key=>{
+    const u=UP[key];const lv=S.up[key];const maxed=lv>=u.max;
+    const cost=maxed?0:u.cost(lv);
+    const can=!maxed&&S.stardust>=cost;
+    const row=document.createElement("div");row.className="up";
+    let effLine="";
+    if(key==="lantern")effLine="현재 Lv."+lv+" / "+u.max+" · "+u.goal;
+    else if(key==="train")effLine="보유 "+lv+"대 · 지금 +"+fmt(passivePerSec())+"/초";
+    else if(key==="sorter")effLine="배달마다 여분의 별 +"+S.up.sorter+"개 (콤보·별가루 연료)";
+    else effLine="현재 Lv."+lv;
+    row.innerHTML=
+      '<div class="uic">'+u.icon+'</div>'+
+      '<div class="um"><div class="un">'+u.name+'</div>'+
+      '<div class="ud">'+u.desc+'</div>'+
+      '<div class="ulv">'+effLine+'</div></div>';
+    const btn=document.createElement("button");
+    if(maxed){btn.className="max";btn.innerHTML="MAX";}
+    else{btn.className=can?"":"no";btn.innerHTML="밝히기<span class=cost>✨"+fmt(cost)+"</span>";
+      if(key!=="lantern")btn.innerHTML=(key==="train"?"늘리기":"올리기")+"<span class=cost>✨"+fmt(cost)+"</span>";
+      btn.onclick=()=>buy(key);}
+    row.appendChild(btn);
+    body.appendChild(row);
+  });
+}
+function buy(key){
+  const u=UP[key];const lv=S.up[key];if(lv>=u.max)return;
+  const cost=u.cost(lv);if(S.stardust<cost){toast("별가루가 모자라요");return;}
+  S.stardust-=cost;S.up[key]++;sfx("buy");
+  refreshHUD();renderShop();save();
+}
+
+function renderStages(){
+  const body=$("#sheetBody");body.innerHTML="";
+  const info=document.createElement("div");
+  info.style.cssText="color:#9aa0d8;font-size:12px;margin:2px 4px 10px;line-height:1.6;";
+  info.textContent="구역이 오를수록 별이 많아지지만, 겹치지 않게 한 번에 잇는 해답은 항상 존재해요. ★는 최고 평가.";
+  body.appendChild(info);
+  for(let r=0;r<REGIONS.length;r++){
+    const cleared=[...Array(SPR)].filter((_,w)=>(S.best[r*SPR+w]|0)>0).length;
+    const h=document.createElement("div");h.className="rgh";
+    h.innerHTML=REGIONS[r].name+' <span style="color:#8b90c8;font-size:11px">('+cleared+'/'+SPR+')</span>';
+    body.appendChild(h);
+    const row=document.createElement("div");row.className="stgrow";
+    for(let w=0;w<SPR;w++){
+      const idx=r*SPR+w,unlocked=stageUnlocked(idx),rating=S.best[idx]|0;
+      const c=document.createElement("div");
+      c.className="stg"+(unlocked?"":" lock")+(rating?" done":"");
+      c.innerHTML=unlocked
+        ?('<div class="sn">'+(idx+1)+'</div><div class="ss">'+(rating?[0,1,2].map(i=>i<rating?"★":"·").join(""):"—")+'</div>')
+        :'<div class="sn">🔒</div>';
+      if(unlocked)c.onclick=()=>{sfx("click");closeSheet();spawnStage(idx);};
+      row.appendChild(c);
+    }
+    body.appendChild(row);
+  }
+  if((S.best[TOTAL_STAGES-1]|0)>0){
+    const h=document.createElement("div");h.className="rgh";h.textContent="✦ 무한의 밤";body.appendChild(h);
+    const b=document.createElement("button");b.className="btn sm";b.style.margin="4px 0 12px";
+    b.textContent="무한의 밤 "+(S.endless+1)+"번째 시작 ▶";
+    b.onclick=()=>{sfx("click");closeSheet();spawnStage(TOTAL_STAGES+S.endless);};
+    body.appendChild(b);
+  }
+}
+function renderAlbum(){
+  const body=$("#sheetBody");body.innerHTML="";
+  const grid=document.createElement("div");grid.className="alb";
+  VIGNETTES.forEach((v,i)=>{
+    const got=S.vigUnlocked.includes(i);const read=S.vigSeen.includes(i);
+    const c=document.createElement("div");
+    c.className="card"+(got?" got":" locked")+(got&&!read?" unread":"");
+    c.innerHTML=got?('<div class="cf">'+v.icon+'</div><div class="cn">'+v.title+'</div>')
+                   :('<div class="cf">🔒</div><div class="cn" style="color:#6a70a8">배달 '+v.th+'통</div>');
+    if(got)c.onclick=()=>readVignette(i);
+    grid.appendChild(c);
+  });
+  body.appendChild(grid);
+  const note=document.createElement("div");
+  note.style.cssText="text-align:center;color:#8b90c8;font-size:12px;margin-top:16px;line-height:1.7;";
+  note.textContent="편지를 배달할수록 새로운 사연이 이곳에 도착합니다. ("+S.vigUnlocked.length+" / "+VIGNETTES.length+")";
+  body.appendChild(note);
+}
+function readVignette(i){
+  const v=VIGNETTES[i];if(!S.vigSeen.includes(i)){S.vigSeen.push(i);save();}
+  openReader(v.icon,v.title,v.who,v.body,v.sign);
+  if(curTab==="album")setTimeout(renderAlbum,50);
+}
+
+function renderPersonal(){
+  const body=$("#sheetBody");body.innerHTML="";
+  const got=S.persUnlocked.length;
+  const intro=document.createElement("div");intro.className="pl-hint";
+  intro.style.margin="2px 4px 12px";
+  intro.innerHTML="각 구역의 마지막 관문을 정복할 때마다, 잃어버린 당신의 기억이 한 조각씩 돌아옵니다.<br>모든 조각이 모여 <b>마지막 관문</b>에 닿으면… 당신의 진짜 이야기가 완성됩니다.";
+  body.appendChild(intro);
+  const pr=document.createElement("div");pr.className="pl-progress";
+  pr.innerHTML='<i style="width:'+Math.round(got/PERSONAL.length*100)+'%"></i>';
+  body.appendChild(pr);
+  const cnt=document.createElement("div");cnt.style.cssText="text-align:center;color:#9aa0d8;font-size:12px;margin:4px 0 12px;";
+  cnt.textContent="되찾은 기억  "+got+" / "+PERSONAL.length + (S.ending?"  · 그리고 마지막 편지":"");
+  body.appendChild(cnt);
+  PERSONAL.forEach((p,i)=>{
+    const open=S.persUnlocked.includes(i);
+    const row=document.createElement("div");row.className="plrow"+(open?"":" lock");
+    row.innerHTML='<div class="pi">'+(open?p.icon:"🔒")+'</div>'+
+      '<div class="pm"><div class="pt">'+(open?p.title:"???")+'</div>'+
+      '<div class="psub">'+(open?p.from:"구역 "+(i+1)+"의 마지막 관문을 정복하세요")+'</div></div>';
+    if(open)row.onclick=()=>{openReader(p.icon,p.title,p.from,p.body,p.sign);
+      $("#rClose").textContent="가만히 접어두기";
+      $("#rClose").onclick=()=>{$("#reader").classList.add("hidden");sfx("click");};};
+    body.appendChild(row);
+  });
+  if(S.ending){
+    const row=document.createElement("div");row.className="plrow final";
+    row.innerHTML='<div class="pi">'+FINAL_LETTER.stamp+'</div><div class="pm">'+
+      '<div class="pt">'+FINAL_LETTER.title+' — 반전</div><div class="psub">별이가 아빠에게 부친 마지막 편지</div></div>';
+    row.onclick=()=>{openReader(FINAL_LETTER.stamp,FINAL_LETTER.title,FINAL_LETTER.from,FINAL_LETTER.body,FINAL_LETTER.sign);
+      $("#rClose").textContent="가슴에 품는다";
+      $("#rClose").onclick=()=>{$("#reader").classList.add("hidden");sfx("click");};};
+    body.appendChild(row);
+  }else{
+    const last=document.createElement("div");last.className="plrow lock final";
+    last.innerHTML='<div class="pi">❔</div><div class="pm"><div class="pt">???</div>'+
+      '<div class="psub">'+TOTAL_STAGES+'번째 마지막 관문에서 모든 것이 드러납니다</div></div>';
+    body.appendChild(last);
+  }
+}
+
+/* ================= READER MODAL ================= */
+function openReader(stamp,title,from,body,sign){
+  sfx("letter");
+  $("#rStamp").textContent=stamp;$("#rTitle").textContent=title;$("#rFrom").textContent=from;
+  $("#rBody").innerHTML=body.map(p=>"<p>"+p+"</p>").join("");
+  $("#rSign").textContent=sign;
+  $("#rClose").textContent="가만히 접어두기";
+  $("#reader").classList.remove("hidden");
+  $("#rClose").onclick=()=>{$("#reader").classList.add("hidden");sfx("click");};
+}
+
+/* ================= TRUE FINALE (마지막 관문 클리어) ================= */
+function startTrueFinale(){
+  closeSheet();
+  // 아직 못 받은 기억 조각이 있으면 마지막에 마저 채워준다
+  for(let r=0;r<PERSONAL.length;r++){if(!S.persUnlocked.includes(r))S.persUnlocked.push(r);}
+  save();markTab("letter");
+  runNarr([
+    {who:"",t:"마지막 별까지 길이 닿는 순간, 우체국에 쌓인 모든 편지가 일제히 빛을 냈다."},
+    {who:"",t:"그때, 한 통의 편지가 창을 넘어 조용히 내려앉았다. 받는 이 칸에 적힌 이름은— 당신이었다."},
+    {who:"우체국장",t:"“…드디어 왔군. 자네가 그토록 오래 기다리던 그 편지가.”"},
+    {who:"",t:"떨리는 손으로 봉투를 열었다. 그 손글씨는, 이제는 백발이 되었을 당신의 딸, 별이의 것이었다."},
+  ],()=>{openDaughterLetter();},true);
+}
+function openDaughterLetter(){
+  openReader(FINAL_LETTER.stamp,FINAL_LETTER.title,FINAL_LETTER.from,FINAL_LETTER.body,FINAL_LETTER.sign);
+  $("#rClose").textContent="딸의 별을 향해, 마지막 길을 잇는다";
+  $("#rClose").onclick=()=>{$("#reader").classList.add("hidden");
+    runNarr([
+      {who:"",t:"별이의 별이, 저 아래에서 천천히 떠오르기 시작했다. 당신의 별을 향해, 한 생을 건너온 빛이."},
+      {who:"",t:"[두 별을 이어, 마침내 다시 만나세요.]"},
+    ],()=>{finaleRun();},true);};
+}
+function finaleRun(){
+  // 딸의 별과 당신의 별을 잇는 재회의 배달
+  $("#runDone").classList.add("hidden");
+  runActive=true;deliverStars=[];route=[];combo=0;runGain=0;
+  const n=5;for(let i=0;i<n;i++){
+    deliverStars.push({x:CW*0.2+(CW*0.6)*(i/(n-1)), y:CH*0.78-(CH*0.4)*(i/(n-1))+(i%2?16:-16),
+      letter:false,done:false,lit:false,r:6});
+  }
+  deliverStars.push({x:CW/2,y:CH*0.36,letter:true,final:true,done:false,lit:false,r:16});
+  $("#hint").textContent="✦ 가장 밝은 별까지, 두 사람의 길을 이어주세요 ✦";
+  showHint(true);
+  finaleActive=true;
+}
+let finaleActive=false;
+// hook deliver of final star
+const _connect=connect;
+connect=function(i){
+  const s=deliverStars[i];
+  _connect(i);
+  if(finaleActive&&s&&s.final&&s.done){
+    finaleActive=false;runActive=false;drawing=false;
+    setTimeout(showEnding,700);
+  }
+};
+
+function showEnding(){
+  S.ending=true;save();markTab("letter");
+  runNarr([
+    {who:"",t:"두 별이 하나로 포개어지며, 그 무엇보다 눈부신 새벽별이 되었다."},
+    {who:"별이",t:"“아빠…! 찾았다. 내가 아빠 찾았어.”"},
+    {who:"",t:"백발이던 딸은, 어느새 다섯 살 그때의 얼굴로 달려와 당신의 손을 잡았다. 이번엔, 그 애가 당신을 이끌었다."},
+    {who:"우체국장",t:"“…그래서 자네가 그토록 떠나지 못했던 게야. 작별이 아니라, 이 재회를 기다리고 있었던 거지.”"},
+    {who:"우체국장",t:"“오래 수고했네. 이번엔 혼자가 아니야. 자, 어서 가게. 둘이 함께.”"},
+    {who:"",t:"멈춰 있던 벽시계가 째깍— 다시 걷기 시작했다. 두 사람은 손을 꼭 잡고, 밝아오는 새벽 속으로 걸어 들어갔다."},
+  ],()=>{finalScreen();},true);
+}
+function finalScreen(){
+  const e=$("#ending");
+  e.innerHTML=
+    '<div class="big fadein">🌅</div>'+
+    '<h2 class="fadein">다시 만난 새벽</h2>'+
+    '<p class="fadein">당신은 수많은 이의 작별을 별에 실어 보내며,<br>딸의 곁을 한평생 말없이 지켰습니다.<br><br>'+
+    '그리고 마침내, 한 생을 건너온 딸의 손을 잡았습니다.<br>이제 두 사람은 가장 밝은 별이 되어,<br>남은 이들의 밤을 함께 비출 거예요.<br><br>'+
+    '“무서워 말아요. 우리가 늘 여기서 지켜볼게요.”</p>'+
+    '<button class="btn" id="againBtn" style="margin-top:26px;">✦ 무한의 밤 이어가기</button>'+
+    '<div style="margin-top:16px;font-size:12px;color:#9aa0d8;letter-spacing:2px;">— 밤하늘 우체국 · 끝 —</div>';
+  $("#ending").classList.remove("hidden");
+  $("#againBtn").onclick=()=>{
+    $("#ending").classList.add("hidden");
+    spawnStage(TOTAL_STAGES+S.endless);save();
+  };
+}
+
+/* ================= NIGHT / WEATHER ================= */
+function rollNight(){
+  S.weather=Math.floor(Math.random()*WEATHERS.length);
+  spawnWeather();refreshHUD();
+}
+
+/* ================= NARRATION ENGINE ================= */
+let nQ=[],nCb=null,nTyping=false,nTimer=null,nFull="";
+function runNarr(lines,cb,dim){
+  nQ=lines.slice();nCb=cb||null;
+  $("#narration").classList.toggle("dim",!!dim);
+  $("#narration").classList.remove("hidden");nextN();
+}
+function nextN(){
+  if(nTyping){finishN();return;}
+  if(!nQ.length){$("#narration").classList.add("hidden");const c=nCb;nCb=null;if(c)c();return;}
+  const l=nQ.shift();$("#nWho").textContent=l.who||"";typeN(l.t);
+}
+function typeN(t){nFull=t;nTyping=true;const el=$("#nTxt");el.textContent="";$("#nNx").style.visibility="hidden";
+  let i=0;clearInterval(nTimer);nTimer=setInterval(()=>{el.textContent=t.slice(0,++i);
+    if(i%2===0)sfx("click");if(i>=t.length)finishN();},26);}
+function finishN(){clearInterval(nTimer);nTyping=false;$("#nTxt").textContent=nFull;$("#nNx").style.visibility="visible";}
+$("#narration").addEventListener("click",nextN);
+
+/* ================= HELPERS ================= */
+function fmt(n){n=Math.floor(n);if(n<10000)return n.toLocaleString("en-US");
+  const u=[[1e16,"경"],[1e12,"조"],[1e8,"억"],[1e4,"만"]];
+  for(const[v,s]of u){if(n>=v){const x=n/v;return (x>=100?Math.floor(x):x.toFixed(1).replace(/\.0$/,""))+s;}}
+  return n.toLocaleString("en-US");}
+let toastT=null;
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2000);}
+
+/* ================= OFFLINE ================= */
+function applyOffline(){
+  if(!S.lastTime)return;
+  const dtms=Date.now()-S.lastTime;const sec=Math.min(dtms/1000,8*3600); // cap 8h
+  if(sec<30||passivePerSec()<=0)return;
+  const rate=0.25+S.up.dream*0.12; // offline efficiency
+  const g=passivePerSec()*sec*rate;
+  const letters=Math.floor(trainRate()*sec*rate);
+  if(g>0){S.stardust+=g;S.totalEarned+=g;S.delivered+=letters;
+    setTimeout(()=>{runNarr([{who:"",t:"당신이 자리를 비운 사이에도 야간열차는 쉬지 않았다. 별가루 "+fmt(g)+"과 편지 "+fmt(letters)+"통이 배달되어 있었다."}],null,true);},400);
+    checkVignettes();}
+}
+
+/* ================= BOOT / FLOW ================= */
+$("#startBtn").addEventListener("click",()=>{beginGame(false);});
+$("#contBtn").addEventListener("click",()=>{S=load()||fresh();beginGame(true);});
+$("#soundBtn").addEventListener("click",toggleSound);
+
+function startStage(){return S.ending?(TOTAL_STAGES+S.endless):Math.min(S.stage|0,TOTAL_STAGES-1);}
+
+function beginGame(cont){
+  if(!cont){S=fresh();save();}
+  if(!S.best)S.best={};if(!S.persUnlocked)S.persUnlocked=[];if(S.stage==null)S.stage=0;
+  soundOn=(S.sound!==false);
+  actx();startPad();applySound();
+  $("#title").classList.add("hidden");
+  $("#game").classList.remove("hidden");
+  resizeCanvas();
+  refreshHUD();
+  if(S.vigUnlocked.length>S.vigSeen.length)markTab("album");
+  if(cont)applyOffline();
+  refreshHUD();
+  if(!S.intro){
+    runNarr(intro,()=>{S.intro=true;save();spawnStage(0);},true);
+  }else{
+    spawnStage(startStage());
+  }
+}
+
+function boot(){
+  const s=load();
+  if(s&&s.started){S=s;$("#contBtn").style.display="inline-block";}
+  else S=fresh();
+  resizeCanvas();
+  requestAnimationFrame(function first(t){lastFrame=t;requestAnimationFrame(loop);});
+}
+window.addEventListener("resize",()=>{if(CW)resizeCanvas();});
+// autosave
+setInterval(()=>{if(S&&S.started&&!$("#game").classList.contains("hidden"))save();},5000);
+window.addEventListener("beforeunload",()=>{if(S)save();});
+boot();
+})();
+</script>
+</body>
+</html>

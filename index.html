@@ -125,6 +125,7 @@ canvas#sky{position:absolute;inset:0;width:100%;height:100%;touch-action:none;}
 
 /* ---------- stage clear panel ---------- */
 #runDone .stars{font-size:30px;letter-spacing:3px;filter:drop-shadow(0 0 8px rgba(245,214,138,.6));}
+#runDone .tip{font-size:12px;color:#cfd3ff;margin-top:2px;opacity:.9;padding:0 12px;text-align:center;}
 #runDone .rbtns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center;}
 /* ---------- stage map ---------- */
 .rgh{font-size:13px;font-weight:800;color:#cfd3ff;margin:12px 2px 7px;letter-spacing:1px;}
@@ -605,7 +606,8 @@ function endRun(){
   runActive=false;sfx("done");
   const def=stageDef(curStageIdx);
   const allConnected=deliverStars.every(s=>s.done);
-  let rating=1; if(!stageLifted)rating++; if(allConnected)rating++;
+  const oneStroke=!stageLifted;
+  let rating=1; if(oneStroke)rating++; if(allConnected)rating++;
   const clearBonus=Math.floor(runGain*0.4 + letterValue()*(def.letters*3+curStageIdx*2)*rating);
   gainStardust(clearBonus,true);
   const totalGain=runGain+clearBonus;
@@ -616,18 +618,24 @@ function endRun(){
   save();markTab("map");
   // 마지막 관문 첫 클리어 → 진짜 결말
   if(firstClear && curStageIdx===TOTAL_STAGES-1){startTrueFinale();return;}
-  showClearPanel(def,rating,totalGain);
+  showClearPanel(def,rating,totalGain,oneStroke,allConnected);
   // 구역 최종관문 첫 클리어 → 나의 편지 조각 해금
   if(firstClear && curStageIdx<TOTAL_STAGES && def.within===SPR-1){
     setTimeout(()=>unlockPersonal(def.region),480);
   }
 }
-function showClearPanel(def,rating,gain){
+function showClearPanel(def,rating,gain,oneStroke,allConnected){
   const nextIdx=curStageIdx+1;
   const stars=[0,1,2].map(i=>i<rating?"⭐":"☆").join("");
+  const tip = rating>=3 ? "완벽! 모든 별을 한 붓에 이었어요 ✨"
+    : (!oneStroke && !allConnected) ? "손 떼지 않고 + 모든 별까지 이으면 ⭐⭐⭐!"
+    : (!oneStroke) ? "손을 떼지 않고 한 붓에 이으면 ⭐ 하나 더!"
+    : "남은 별(일반 별 포함)까지 모두 이으면 ⭐ 하나 더!";
   const el=$("#runDone");
   el.innerHTML='<div class="t">'+def.name+' 클리어!</div>'+
-    '<div class="stars">'+stars+'</div><div class="g">+'+fmt(gain)+' 별가루</div>'+
+    '<div class="stars">'+stars+'</div>'+
+    '<div class="tip">'+tip+'</div>'+
+    '<div class="g">+'+fmt(gain)+' 별가루</div>'+
     '<div class="rbtns"></div>';
   const bx=el.querySelector(".rbtns");
   const mk=(cls,txt,fn)=>{const b=document.createElement("button");b.className=cls;b.textContent=txt;b.onclick=fn;bx.appendChild(b);};
@@ -677,7 +685,7 @@ function connect(i){
   let g;
   if(s.bonus){g=letterValue()*8*mult;spawnFloat(s.x,s.y,"⭐ +"+fmt(g),"#ffe27a");s.done=true;}
   else if(s.letter){g=letterValue()*mult;s.done=true;deliverLetter();spawnFloat(s.x,s.y,"💌 +"+fmt(g),"#f5d68a");deliverChime(combo);}
-  else{g=Math.max(1,letterValue()*0.3*mult);spawnFloat(s.x,s.y,"+"+fmt(g),"#aab0e8");sfx("star");}
+  else{g=Math.max(1,letterValue()*0.3*mult);s.done=true;spawnFloat(s.x,s.y,"+"+fmt(g),"#aab0e8");sfx("star");}
   gainStardust(g);runGain+=g;
   setCombo();showHint(false);
 }
@@ -766,7 +774,6 @@ function draw(dt){
   }
   // delivery stars
   for(const s of deliverStars){
-    if(s.done&&!s.letter&&!s.bonus){continue;}
     const glow=s.lit?1:(0.5+0.5*Math.abs(Math.sin(pulse*2+s.x)));
     if(s.bonus&&!s.done){
       cx.save();cx.globalAlpha=.9;cx.font="20px serif";cx.textAlign="center";
